@@ -1,31 +1,39 @@
 package com.codejrny.javaconcurrency.concepts.basics;
 
-/** {@code sleep} pauses the current thread. {@code join} waits for another thread to end. */
+/**
+ * {@code sleep} pauses the current thread. {@code join} waits for another thread to end.
+ */
 public class Basics03_SleepAndJoin {
 
-    // Not volatile on purpose: join() alone makes the worker's write visible to main.
+    // worker writes it, and main reads it after join().
+    // It does not need volatile: after join(), main sees everything that worker wrote.
     private static int result;
 
     static void main(String[] args) throws InterruptedException {
         Thread worker = new Thread(() -> {
             try {
-                Thread.sleep(500);             // pretend to do slow work
+                Thread.sleep(500);             // pauses worker for 500 ms, in place of slow work
             } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+                // We only get here if another thread interrupts the sleep. Nobody does that here.
+                Thread.currentThread().interrupt();    // keep the interrupt request
+                return;                        // worker ends without a result
             }
-            result = 42;
+            result = 42;                       // the last line of worker: after it, worker is finished
         }, "worker");
 
-        long start = System.nanoTime();
+        long start = System.nanoTime();        // to measure the time, in nanoseconds
         worker.start();
 
-        worker.join(100);                      // wait at most 100 ms
+        // main waits until worker is finished, but not longer than 100 ms.
+        // worker needs 500 ms, so main continues first. worker is not stopped.
+        worker.join(100);
+        // isAlive() is true until the thread is finished. The ! turns it around.
         System.out.println("After join(100): finished? " + !worker.isAlive());
 
-        worker.join();                         // wait as long as it takes
-        long millis = (System.nanoTime() - start) / 1_000_000;
+        // No time limit: main waits until worker is finished.
+        worker.join();
+        long millis = (System.nanoTime() - start) / 1_000_000;    // from nanoseconds to milliseconds
         System.out.println("After join():    finished? " + !worker.isAlive());
         System.out.println("Result: " + result + " (after about " + millis + " ms)");
-    }
+    }   // main ends here. worker is already finished, so the program ends too.
 }
